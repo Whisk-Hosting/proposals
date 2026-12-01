@@ -9,6 +9,9 @@ name: proposals
 customer_identity: none
 
 routes:
+  # Pages are never shown inside another site's frame, files keep their declared type, and other
+  # sites only see this app's origin as the referrer.
+  headers: { X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin }
   public: ["/", "/health", "/assets/**", "/p/**", "/demo/**", "/proposals/**", "/sections/**", "/templates", "/templates/**", "/prices", "/prices/**", "/settings", "/settings/**", "/export.csv", "/api/**"]
   challenge: ["/demo/**", "/p/**", "/proposals/**", "/sections/**", "/templates/**", "/prices", "/prices/**", "/settings", "/settings/**"]
 
