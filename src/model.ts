@@ -1,6 +1,6 @@
-// Pure decisions about proposals: status, follow-ups, the frozen copy and its fingerprint,
-// signatures, and reading form values. No database and no requests: routes load rows, call
-// these, then render or store what comes back. Pricing lives in pricing.ts.
+// Decisions about proposals: status, follow-ups, the frozen copy and its fingerprint, signatures,
+// and reading form values. No database and no requests: routes load rows, call these, then render
+// or store what comes back. Pricing lives in pricing.ts.
 import { createHash, createHmac } from "node:crypto";
 import { quote, type Quote, type Section, type Selections, type TaxMode, type Terms } from "./pricing.js";
 

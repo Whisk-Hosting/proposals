@@ -23,7 +23,7 @@ export const filters: { key: Filter; label: string; test: (s: Shown) => boolean 
 
 export type Stats = { open: number; openCount: number; won: number; wonCount: number; rate: number | null; decided: number };
 
-// stats sums the proposals for the tiles at the top. Pure.
+// stats sums the proposals for the tiles at the top.
 export const stats = (ps: readonly Proposal[], now: Date): Stats => {
   const shown = ps.map((p) => ({ p, s: shownStatus(p, now) }));
   const open = shown.filter((x) => x.s === "sent" || x.s === "viewed");

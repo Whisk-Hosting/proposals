@@ -1,7 +1,5 @@
 // The pricing rules, in one place: what the client picked, what each line costs, discount, tax,
-// deposit and totals. Pure, with no imports, so the server and the proposal page's script run
-// exactly the same code and the total the client sees is the total that is stored.
-// Money is whole cents; rates are basis points (800 = 8%).
+// deposit and totals. Money is whole cents; rates are basis points (800 = 8%).
 
 export type Recurring = "once" | "month";
 export type Mode = "fixed" | "optional";

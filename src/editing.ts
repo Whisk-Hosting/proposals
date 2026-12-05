@@ -1,6 +1,4 @@
-// Reading the staff forms into rows. Pure: a form comes in as plain values, rows come out, and
-// anything a person could not have meant (a negative price, a range upside down) is put right
-// rather than refused, because the editor saves as people type.
+// Reading the staff forms into rows.
 import { asTaxMode, cents, intIn, isCurrency, isDay, percentBp, text, type Proposal } from "./model.js";
 import type { Item, Section } from "./pricing.js";
 import type { ItemInput, PriceItem, ProposalFields, Settings } from "./store.js";

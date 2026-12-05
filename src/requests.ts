@@ -1,6 +1,6 @@
-// The API's pure half: finding the key in a request, pages of lists, checking JSON bodies, and
-// the JSON each resource comes back as. No database and no requests. A checked body is turned
-// into the same form fields the editor sends, so editing.ts reads both the same way.
+// The API's decisions: finding the key in a request, pages of lists, checking JSON bodies, and the
+// JSON each resource comes back as. No database and no requests. A checked body is turned into the
+// same form fields the editor sends, so editing.ts reads both the same way.
 import type { Fields, NewKind } from "./editing.js";
 import { bpText, centsText, isCurrency, isDay, isEmail, shownStatus, taxModes, type Frozen, type Proposal, type Shown } from "./model.js";
 import type { Item, Line, Quote, Section, Totals } from "./pricing.js";

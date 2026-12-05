@@ -129,7 +129,7 @@ const getCompiler = async (): Promise<Compiler> => {
   return compiler;
 };
 
-// pdfData is everything the template prints, worked out here. Pure.
+// pdfData is everything the template prints, worked out here.
 export const pdfData = (f: Frozen, fp: string, link: string) => {
   const { doc, selections: sel, quote: q, acceptance: a } = f;
   const t = doc.proposal;
