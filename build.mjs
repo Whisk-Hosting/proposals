@@ -1,5 +1,3 @@
-// Builds the app: the server into dist/ as one file per entry, the two page scripts into
-// dist/public, and the fonts into dist/fonts (woff2 for pages, TTF for the PDF).
 import { build } from "esbuild";
 import { copyFile, mkdir, rm } from "node:fs/promises";
 
@@ -16,7 +14,6 @@ await build({
   format: "esm",
   target: "node22",
   sourcemap: true,
-  // The PDF compiler is a native module and Sentry loads its own hooks; both stay in node_modules.
   external: ["@myriaddreamin/*", "@sentry/node"],
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   define: { __BUILD__: JSON.stringify(stamp) },

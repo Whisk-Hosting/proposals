@@ -1,5 +1,3 @@
-// Reading and writing rows. Each function is one small query or one short transaction;
-// decisions live in model.ts and pricing.ts.
 import { createHash, randomBytes } from "node:crypto";
 import { sql } from "./db.js";
 import type { Frozen, Proposal } from "./model.js";
@@ -46,8 +44,6 @@ export const saveSettings = (s: Partial<Settings>) => {
   return cols.length === 0 ? Promise.resolve() : sql`update settings set ${sql(s, cols)}, updated_at = now() where id = 1`;
 };
 
-// ----- Proposals -----
-
 const cols = sql`id, token, is_template, title, subtitle, client_name, client_company, client_email, cover_upload_id, currency, tax_mode,
   gst_rate_bp, discount_bp, deposit_bp, to_char(expires_on, 'YYYY-MM-DD') as expires_on, status, value_cents::float8 as value_cents,
   owner_email, owner_name, created_at, updated_at, sent_at, first_viewed_at, last_viewed_at, view_count, followed_up_at, decided_at, decline_reason`;
@@ -91,7 +87,6 @@ export const updateProposal = (id: number, f: Partial<ProposalFields & { cover_u
   return keys.length === 0 ? Promise.resolve() : sql`update proposals set ${sql(f, keys)}, updated_at = now() where id = ${id}`;
 };
 
-// refreshValue stores the total with the starting choices, so lists can show and sum it.
 export const refreshValue = async (id: number) => {
   const p = await proposalById(id);
   if (!p) return;
@@ -102,7 +97,6 @@ export const refreshValue = async (id: number) => {
 
 export const deleteProposal = (id: number) => sql`delete from proposals where id = ${id}`;
 
-// duplicate copies a proposal or template, with its sections and items, as a new draft.
 export const duplicate = (id: number, asTemplate: boolean, owner: { email: string; name: string }, title?: string): Promise<number | undefined> =>
   sql.begin(async (tx) => {
     const [p] = await tx<{ id: number }[]>`insert into proposals (token, is_template, title, subtitle, client_name, client_company, client_email, cover_upload_id,
@@ -124,8 +118,6 @@ export const duplicate = (id: number, asTemplate: boolean, owner: { email: strin
     return p.id;
   });
 
-// ----- Sections and items -----
-
 export const sectionOf = async (sectionId: number) =>
   (await sql<{ id: number; proposal_id: number; kind: Section["kind"] }[]>`select id, proposal_id, kind from sections where id = ${sectionId}`)[0];
 
@@ -143,8 +135,6 @@ export const updateSection = (id: number, s: Partial<Pick<Section, "heading" | "
 
 export const deleteSection = (id: number) => sql`delete from sections where id = ${id}`;
 
-// moveSection swaps a section with its neighbour above (-1) or below (+1), renumbering all of
-// the proposal's sections so positions stay 0, 1, 2…
 export const moveSection = (proposalId: number, id: number, by: -1 | 1) =>
   sql.begin(async (tx) => {
     const ids = (await tx<{ id: number }[]>`select id from sections where proposal_id = ${proposalId} order by position, id for update`).map((r) => r.id);
@@ -157,9 +147,6 @@ export const moveSection = (proposalId: number, id: number, by: -1 | 1) =>
 
 export type ItemInput = Omit<Item, "id"> & { id: number | null };
 
-// saveItems makes the section's items exactly the list given, in order: rows with an id of
-// this section are updated (so a client's choices keep pointing at them), new rows inserted,
-// and rows left out removed.
 export const saveItems = (sectionId: number, items: readonly ItemInput[]) =>
   sql.begin(async (tx) => {
     const existing = new Set((await tx<{ id: number }[]>`select id from items where section_id = ${sectionId}`).map((r) => r.id));
@@ -172,15 +159,11 @@ export const saveItems = (sectionId: number, items: readonly ItemInput[]) =>
     }
   });
 
-// ----- What happens to a proposal -----
-
 export const markSent = (id: number) =>
   sql`update proposals set status = 'sent', sent_at = coalesce(sent_at, now()), updated_at = now() where id = ${id} and status = 'draft'`;
 
-// Taking a proposal back to draft (to change it) keeps its link and its history.
 export const backToDraft = (id: number) => sql`update proposals set status = 'draft', updated_at = now() where id = ${id} and status = 'sent'`;
 
-// recordView counts one view and says whether it was the first.
 export const recordView = async (id: number): Promise<boolean> => {
   const [row] = await sql<{ first: boolean }[]>`update proposals set view_count = view_count + 1, last_viewed_at = now(),
       first_viewed_at = coalesce(first_viewed_at, now())
@@ -190,7 +173,6 @@ export const recordView = async (id: number): Promise<boolean> => {
 
 export const markFollowedUp = (id: number) => sql`update proposals set followed_up_at = now() where id = ${id}`;
 
-// accept freezes the proposal. It only succeeds once, and only on a sent proposal.
 export const accept = (id: number, frozen: Frozen, fingerprint: string): Promise<boolean> =>
   sql.begin(async (tx) => {
     const done = await tx`update proposals set status = 'accepted', decided_at = now(), updated_at = now() where id = ${id} and status = 'sent' returning id`;
@@ -204,8 +186,6 @@ export const decline = async (id: number, reason: string): Promise<boolean> =>
 
 export const acceptance = async (id: number): Promise<{ frozen: Frozen; fingerprint: string; created_at: Date } | undefined> =>
   (await sql<{ frozen: Frozen; fingerprint: string; created_at: Date }[]>`select frozen, fingerprint, created_at from acceptances where proposal_id = ${id}`)[0];
-
-// ----- Questions and activity -----
 
 export type Question = { id: number; asked_by: string; asked_email: string; body: string; answer: string; answered_by: string; asked_at: Date; answered_at: Date | null };
 
@@ -230,13 +210,10 @@ export const activity = (proposalId: number, limit = 50) =>
 export const log = (proposalId: number, kind: string, actor: string, detail = "") =>
   sql`insert into activity (proposal_id, kind, actor, detail) values (${proposalId}, ${kind}, ${actor}, ${detail})`;
 
-// The latest happenings across every proposal, for the home page.
 export const recentActivity = (limit = 8) =>
   sql<(Activity & { proposal_id: number; title: string })[]>`select a.kind, a.actor, a.detail, a.at, a.proposal_id, p.title
     from activity a join proposals p on p.id = a.proposal_id
     where a.kind in ('viewed', 'question', 'accepted', 'declined') order by a.at desc, a.id desc limit ${limit}`;
-
-// ----- Price list -----
 
 export type PriceItem = { id: number; name: string; description: string; unit_price: number; unit: string; recurring: Recurring };
 
@@ -246,7 +223,6 @@ export const priceList = () =>
 export const priceItem = async (id: number) =>
   (await sql<PriceItem[]>`select id, name, description, unit_price::float8 as unit_price, unit, recurring from price_list where id = ${id}`)[0];
 
-// savePriceItem changes an item, or adds one when there is no id, and answers its id.
 export const savePriceItem = async (id: number | null, f: Omit<PriceItem, "id">): Promise<number> => {
   if (id) {
     await sql`update price_list set ${sql(f)} where id = ${id}`;
@@ -256,8 +232,6 @@ export const savePriceItem = async (id: number | null, f: Omit<PriceItem, "id">)
 };
 
 export const deletePriceItem = (id: number) => sql`delete from price_list where id = ${id}`;
-
-// ----- Email -----
 
 export type Email = { id: number; kind: string; to_email: string; subject: string; html: string; text: string; reply_to: string; status: string; error: string; created_at: Date; sent_at: Date | null };
 
@@ -272,8 +246,6 @@ export const markEmail = (id: number, status: "sent" | "failed" | "skipped" | "d
 
 export const recentEmails = (limit = 20) =>
   sql<Email[]>`select id, kind, to_email, subject, '' as html, '' as text, reply_to, status, error, created_at, sent_at from emails order by created_at desc limit ${limit}`;
-
-// ----- Webhook deliveries -----
 
 export type Delivery = { id: number; event: string; url: string; payload: unknown; status: string; attempts: number; last_status: number | null; last_error: string; created_at: Date };
 
@@ -290,21 +262,16 @@ export const deliveryFailed = (id: number) => sql`update deliveries set status =
 
 export const recentDeliveries = (limit = 15) => sql<Delivery[]>`select * from deliveries order by created_at desc limit ${limit}`;
 
-// ----- API keys -----
-
 export type ApiKey = { id: number; label: string; prefix: string; created_by: string; created_at: Date; last_used_at: Date | null; revoked_at: Date | null };
 
 export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
-// createKey makes a key, "prp_" and 32 random characters, and keeps only its hash and its first
-// ten characters; the caller shows the key once.
 export const createKey = async (label: string, by: string): Promise<string> => {
   const key = `prp_${randomBytes(24).toString("base64url")}`;
   await sql`insert into api_keys (label, prefix, hash, created_by) values (${label}, ${key.slice(0, 10)}, ${hashKey(key)}, ${by})`;
   return key;
 };
 
-// keyFor finds a live key and notes that it was used.
 export const keyFor = async (key: string): Promise<ApiKey | undefined> =>
   (await sql<ApiKey[]>`update api_keys set last_used_at = now() where hash = ${hashKey(key)} and revoked_at is null
     returning id, label, prefix, created_by, created_at, last_used_at, revoked_at`)[0];
@@ -315,10 +282,6 @@ export const apiKeys = () =>
 export const revokeKey = async (id: number) =>
   (await sql<{ label: string }[]>`update api_keys set revoked_at = now() where id = ${id} and revoked_at is null returning label`)[0];
 
-// ----- Demo -----
-
-// emptyAll clears every table the app owns, for the demo's nightly reset. It names the tables
-// this app created in migrations/, never anything found by pattern.
 export const emptyAll = () =>
   sql.begin(async (tx) => {
     await tx`truncate proposals, sections, items, price_list, acceptances, questions, activity, emails, deliveries, api_keys restart identity cascade`;

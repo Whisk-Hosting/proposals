@@ -1,6 +1,3 @@
-// The staff pages' script. Every page works as plain forms; this adds saving as you type,
-// pictures, copying links, confirmations and growing text boxes. In the live demo every write
-// is a challenge route, so forms are sent through the solver there.
 import { post, postForm, problem } from "./post.js";
 
 const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => [...root.querySelectorAll<T>(sel)];
@@ -8,8 +5,6 @@ const demo = document.body.hasAttribute("data-demo");
 
 const fieldsOf = (f: HTMLFormElement, submitter?: HTMLElement | null) =>
   new URLSearchParams([...new FormData(f, submitter instanceof HTMLButtonElement ? submitter : undefined).entries()].flatMap(([k, v]) => (typeof v === "string" ? [[k, v] as [string, string]] : [])));
-
-// ----- Saving as you type -----
 
 const flashSaved = (f: HTMLFormElement, ok: boolean, text?: string) =>
   $$(".saved", f).forEach((el) => {
@@ -38,13 +33,10 @@ $$<HTMLFormElement>("form[data-autosave]").forEach((f) => {
   f.addEventListener("input", soon);
   f.addEventListener("change", soon);
   f.addEventListener("submit", () => (clearTimeout(timer), (pending = false)));
-  // Leaving with a change not yet saved: send it on the way out.
   addEventListener("pagehide", () => {
     if (pending) navigator.sendBeacon?.(f.action, new Blob([fieldsOf(f).toString()], { type: "application/x-www-form-urlencoded" }));
   });
 });
-
-// ----- Confirmations and, in the demo, every form through the solver -----
 
 document.addEventListener("submit", async (e) => {
   const f = e.target as HTMLFormElement;
@@ -54,12 +46,9 @@ document.addEventListener("submit", async (e) => {
   const res = await postForm(f.action, fieldsOf(f, e.submitter)).catch(() => null);
   if (!res) return alert("No connection. Try again.");
   if (res.redirected) return location.assign(res.url);
-  // A page with a message (a form the app turned back): show its body in place.
   const page = new DOMParser().parseFromString(await res.text(), "text/html");
   document.body.replaceWith(document.adoptNode(page.body));
 });
-
-// ----- Pictures: ask the app for an upload address, send the file straight to storage, save -----
 
 $$<HTMLLabelElement>("[data-upload]").forEach((label) => {
   const input = label.querySelector<HTMLInputElement>("input[type=file]")!;
@@ -91,9 +80,6 @@ $$<HTMLLabelElement>("[data-upload]").forEach((label) => {
   });
 });
 
-// ----- Small things -----
-
-// Copy buttons are found on click, so they also work on a page the demo put in place.
 document.addEventListener("click", async (e) => {
   const b = (e.target as Element | null)?.closest<HTMLButtonElement>("[data-copy]");
   const input = b ? (document.getElementById(b.dataset.copy!) as HTMLInputElement | null) : null;
@@ -104,7 +90,6 @@ document.addEventListener("click", async (e) => {
   setTimeout(() => b.classList.remove("done"), 1500);
 });
 
-// A form marked data-busy shows that it is working once sent, so nobody presses twice.
 document.addEventListener("submit", (e) => {
   const f = e.target as HTMLFormElement;
   if (!f.hasAttribute("data-busy")) return;
@@ -114,7 +99,6 @@ document.addEventListener("submit", (e) => {
   setTimeout(() => (b.disabled = true), 0);
 });
 
-// A client-picks-quantity item shows its fewest-to-most range.
 $$<HTMLSelectElement>("select[name=qtymode]").forEach((s) =>
   s.addEventListener("change", () => {
     const range = s.closest(".item-ed")?.querySelector<HTMLElement>("[data-qty-range]");

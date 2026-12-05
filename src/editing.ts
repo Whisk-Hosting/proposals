@@ -1,11 +1,9 @@
-// Reading the staff forms into rows.
 import { asTaxMode, cents, intIn, isCurrency, isDay, percentBp, text, type Proposal } from "./model.js";
 import type { Item, Section } from "./pricing.js";
 import type { ItemInput, PriceItem, ProposalFields, Settings } from "./store.js";
 
 export type Fields = Readonly<Record<string, string | readonly string[]>>;
 
-// one is a field's last value; many is every value, in order.
 export const one = (f: Fields, k: string) => {
   const v = f[k];
   return typeof v === "string" ? v : v && v.length > 0 ? v[v.length - 1] : undefined;
@@ -17,10 +15,6 @@ export const many = (f: Fields, k: string): readonly string[] => {
 
 const has = (f: Fields, k: string) => f[k] !== undefined;
 
-// ----- Proposals -----
-
-// proposalFields reads whichever of the proposal's fields the form sent: the cover card and the
-// terms card post to the same address with different fields.
 export const proposalFields = (f: Fields, p: Pick<Proposal, keyof ProposalFields>): Partial<ProposalFields> => {
   const read: { [K in keyof ProposalFields]: [string, (v: string) => ProposalFields[K]] } = {
     title: ["title", (v) => text(v, 160) || p.title],
@@ -39,8 +33,6 @@ export const proposalFields = (f: Fields, p: Pick<Proposal, keyof ProposalFields
     Object.entries(read).flatMap(([key, [field, fn]]) => (has(f, field) ? [[key, (fn as (v: string) => unknown)(one(f, field) ?? "")]] : [])),
   ) as Partial<ProposalFields>;
 };
-
-// ----- Items -----
 
 export const blankItem = (pickOne: boolean): ItemInput => ({
   id: null,
@@ -92,9 +84,6 @@ const row = (f: Fields, n: number, pickOne: boolean): ItemInput => {
   };
 };
 
-// items reads a pricing section's rows (parallel fields, one value per row), drops the row
-// whose remove button was pressed, keeps at most one recommended package, and adds a row when
-// asked. A new row nobody named is left out.
 export const items = (f: Fields, s: Pick<Section, "pick_one">, added?: PriceItem): ItemInput[] => {
   const remove = one(f, "remove");
   const rows = many(f, "name")
@@ -105,8 +94,6 @@ export const items = (f: Fields, s: Pick<Section, "pick_one">, added?: PriceItem
   const add = one(f, "add");
   return add === "blank" ? [...kept, blankItem(s.pick_one)] : add === "list" && added ? [...kept, fromPriceList(added, s.pick_one)] : kept;
 };
-
-// ----- Sections -----
 
 export type NewKind = "text" | "pricing" | "packages" | "image";
 export const isNewKind = (v: unknown): v is NewKind => v === "text" || v === "pricing" || v === "packages" || v === "image";
@@ -125,8 +112,6 @@ export const sectionFields = (f: Fields, s: Pick<Section, "kind">) => ({
   ...(has(f, "body") ? { body: text(one(f, "body"), s.kind === "text" ? 20000 : 300) } : {}),
 });
 
-// ----- Price list -----
-
 export const priceFields = (f: Fields): Omit<PriceItem, "id"> | null => {
   const name = text(one(f, "name"), 160);
   const price = cents(one(f, "price"));
@@ -134,10 +119,6 @@ export const priceFields = (f: Fields): Omit<PriceItem, "id"> | null => {
   return { name, description: text(one(f, "description"), 600), unit_price: price, unit: text(one(f, "unit"), 20), recurring: one(f, "recurring") === "month" ? "month" : "once" };
 };
 
-// ----- Settings -----
-
-// settingsFields reads the settings form. In the demo the sending address and the webhook stay
-// as they are, so a visitor cannot point the demo at someone else.
 export const settingsFields = (f: Fields, s: Settings, demo: boolean): Partial<Settings> => {
   const currency = text(one(f, "currency"), 3).toUpperCase();
   const accent = text(one(f, "accent"), 7);
@@ -154,7 +135,6 @@ export const settingsFields = (f: Fields, s: Settings, demo: boolean): Partial<S
   };
 };
 
-// The starting point of a new proposal: the business's defaults, valid for its usual days.
 export const blankProposal = (s: Settings, today: string, addDays: (d: string, n: number) => string): ProposalFields => ({
   title: "Untitled proposal",
   subtitle: "",

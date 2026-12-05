@@ -1,4 +1,3 @@
-// The staff screens: the list of proposals, the editor, templates, the price list and settings.
 import { html, raw } from "hono/html";
 import { ago, bpText, centsText, followUp, followUpLabel, isLocked, prettyDay, prettyTime, shownStatus, type Frozen, type Proposal, type Shown } from "../model.js";
 import { isIncluded, lineMeta, money, qtyFor, quote, type Item, type Section } from "../pricing.js";
@@ -9,8 +8,6 @@ import { summary } from "./proposal.js";
 
 const sel = (on: boolean) => (on ? raw(" selected") : "");
 const chk = (on: boolean) => (on ? raw(" checked") : "");
-
-// ----- Home: every proposal, what needs a nudge, what just happened -----
 
 export type Filter = "all" | "open" | "draft" | "accepted" | "closed";
 export const filters: { key: Filter; label: string; test: (s: Shown) => boolean }[] = [
@@ -23,7 +20,6 @@ export const filters: { key: Filter; label: string; test: (s: Shown) => boolean 
 
 export type Stats = { open: number; openCount: number; won: number; wonCount: number; rate: number | null; decided: number };
 
-// stats sums the proposals for the tiles at the top.
 export const stats = (ps: readonly Proposal[], now: Date): Stats => {
   const shown = ps.map((p) => ({ p, s: shownStatus(p, now) }));
   const open = shown.filter((x) => x.s === "sent" || x.s === "viewed");
@@ -108,8 +104,6 @@ export const home = (v: {
   </div>
 </div>`;
 };
-
-// ----- The editor -----
 
 const autosave = (action: string, id: string, body: ReturnType<typeof html>) => html`<form method="post" action="${action}" data-autosave id="${id}">${body}</form>`;
 
@@ -273,7 +267,6 @@ const activityCard = (as: Activity[], now: Date) => html`<div class="card"><head
       })}</ul>`}
 </div></div>`;
 
-// What the client agreed to, for an accepted proposal: drawn from the frozen copy.
 const acceptedCard = (p: Proposal, f: Frozen, fp: string) => {
   const t = f.doc.proposal;
   const lines = f.doc.sections.filter((s) => s.kind === "pricing").flatMap((s) => s.items.filter((i) => isIncluded(s, i, f.selections)).map((i) => ({ i, qty: qtyFor(i, f.selections) })));
@@ -334,8 +327,6 @@ export const editor = (v: {
 </div>`;
 };
 
-// ----- Sending -----
-
 export const sendPage = (p: Proposal, link: string, error?: string) => html`<div class="wrap" style="max-width:720px">
   <div class="page-head"><div><div class="crumbs"><a href="/proposals/${p.id}">${p.title}</a></div><h1>Send</h1></div></div>
   ${notice("error", error)}
@@ -353,8 +344,6 @@ export const sendPage = (p: Proposal, link: string, error?: string) => html`<div
   <p class="small muted" style="margin-top:14px">${link}</p>
 </div>`;
 
-// ----- Templates -----
-
 export const templatesPage = (ts: Proposal[], flash?: string) => html`<div class="wrap">
   <div class="page-head"><div><h1>Templates</h1></div></div>
   ${notice("good", flash)}
@@ -363,8 +352,6 @@ export const templatesPage = (ts: Proposal[], flash?: string) => html`<div class
     ${ts.map((t) => html`<a class="tile" href="/proposals/${t.id}"><div class="art"></div><div class="in"><b>${t.title}</b><span>${t.subtitle || "Template"}</span><span>${money(t.value_cents, t.currency)}</span></div></a>`)}
   </div>
 </div>`;
-
-// ----- Price list -----
 
 export const pricesPage = (items: PriceItem[], currency: string, editing?: PriceItem, flash?: string) => html`<div class="wrap" style="max-width:900px">
   <div class="page-head"><div><h1>Price list</h1></div></div>
@@ -390,8 +377,6 @@ export const pricesPage = (items: PriceItem[], currency: string, editing?: Price
     <td class="right" style="white-space:nowrap"><a class="icon-btn" href="/prices?edit=${i.id}" aria-label="Edit ${i.name}">${icon.edit}</a><form method="post" action="/prices/${i.id}/delete" class="inline" data-confirm="Delete ${i.name}?"><button class="icon-btn" aria-label="Delete ${i.name}">${icon.trash}</button></form></td></tr>`)}
     </tbody></table></div>`}
 </div>`;
-
-// ----- Settings -----
 
 const emailBadge = (s: string) => html`<span class="badge ${s === "sent" ? "good" : s === "failed" ? "bad" : s === "pending" ? "info" : ""}">${s}</span>`;
 
@@ -447,8 +432,6 @@ export const settingsPage = (v: { s: Settings; emails: Email[]; deliveries: Deli
   </div>
 </div>`;
 };
-
-// ----- API keys, on the settings page -----
 
 export type ApiView = { keys: ApiKey[]; base: string; newKey?: string };
 

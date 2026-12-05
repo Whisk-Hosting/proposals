@@ -1,5 +1,3 @@
-// The steps shared by the client's page, the staff pages and the PDF: building what the page
-// draws, telling the business what happened, and what webhooks carry.
 import { alertEmail, type Alert } from "./emails.js";
 import { email, emit } from "./events.js";
 import { isExpired, type Proposal, type ProposalDoc } from "./model.js";
@@ -8,7 +6,6 @@ import * as store from "./store.js";
 import { baseUrl, clientLink } from "./web.js";
 import type { DocState } from "./views/proposal.js";
 
-// liveDoc is the proposal as it stands now, before anyone has accepted it.
 export const liveDoc = async (p: Proposal, s?: store.Settings): Promise<ProposalDoc> => {
   const settings = s ?? (await store.settings());
   return {
@@ -24,8 +21,6 @@ export const liveDoc = async (p: Proposal, s?: store.Settings): Promise<Proposal
 
 export type View = { doc: ProposalDoc; state: DocState; selections: Selections; quote: Quote };
 
-// view decides what the client's page shows: the frozen copy once accepted, else the live
-// proposal, open or closed.
 export const view = async (p: Proposal, now: Date, preview = false): Promise<View> => {
   if (p.status === "accepted") {
     const a = await store.acceptance(p.id);
@@ -48,14 +43,12 @@ export const view = async (p: Proposal, now: Date, preview = false): Promise<Vie
 
 export const editLink = (p: Pick<Proposal, "id">) => `${baseUrl()}/proposals/${p.id}`;
 
-// alert emails the business: the proposal's owner, or the settings' alert address when set.
 export const alert = async (p: Proposal, a: Alert) => {
   const s = await store.settings();
   const to = s.notify_email || p.owner_email;
   if (to) await email(`alert.${a.kind}`, alertEmail(s, p, to, a, editLink(p)));
 };
 
-// What a webhook says about a proposal.
 export const proposalRef = (p: Proposal, extra: Record<string, unknown> = {}) => ({
   id: p.id,
   title: p.title,

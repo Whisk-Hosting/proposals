@@ -1,6 +1,3 @@
-// The sample proposals a new install starts with, so nothing is ever empty: one of each state,
-// a template and a price list, for a made-up design studio. The demo's nightly reset runs the
-// same seed. Change or delete them freely; the seed only runs on an empty database.
 import { sql } from "./db.js";
 import { fingerprint, freeze } from "./model.js";
 import { liveDoc } from "./proposals.js";
@@ -225,7 +222,6 @@ const priceList = [
   { name: "Search audit", description: "Technical fixes, tracking and a keyword plan.", unit_price: 900_00, unit: "", recurring: "once" as const },
 ];
 
-// seed fills an empty database and answers whether it did.
 export const seed = async (): Promise<boolean> => {
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from proposals`;
   if (n > 0) return false;

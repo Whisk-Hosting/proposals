@@ -1,6 +1,3 @@
-// The accepted proposal as a PDF, typeset with Typst from the frozen copy: what the client
-// chose, the totals, the signature and the evidence. Everything goes in as JSON data, never
-// into the markup, so no text a person typed can change the layout.
 import { readFile } from "node:fs/promises";
 import { Lexer, type Token, type Tokens } from "marked";
 import { prettyTime, type Frozen } from "./model.js";
@@ -12,7 +9,6 @@ type Block = { k: "h" | "p" | "q"; runs: Run[] } | { k: "ul" | "ol"; items: Run[
 
 const plain = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
-// runs turns Markdown's inline tokens into text with bold and italic marked.
 const runs = (tokens: Token[] = [], style: Omit<Run, "t"> = {}): Run[] =>
   tokens.flatMap((t): Run[] => {
     if (t.type === "strong") return runs((t as Tokens.Strong).tokens, { ...style, b: true });
@@ -23,7 +19,6 @@ const runs = (tokens: Token[] = [], style: Omit<Run, "t"> = {}): Run[] =>
     return text ? [{ t: plain(text), ...style }] : [];
   });
 
-// blocks reads a section's Markdown into headings, paragraphs, quotes and lists.
 export const blocks = (md: string): Block[] =>
   new Lexer().lex(md).flatMap((t): Block[] => {
     if (t.type === "heading") return [{ k: "h", runs: runs((t as Tokens.Heading).tokens) }];
@@ -119,8 +114,6 @@ const fontFiles = [
 type Compiler = { pdf: (o: { mainFileContent: string; inputs: Record<string, string> }) => Buffer; evictCache: (n: number) => void };
 let compiler: Compiler | undefined;
 
-// The Typst compiler is a native module, loaded the first time a PDF is asked for so the app
-// starts fast. The fonts sit beside the bundle in dist/fonts (build.mjs copies them).
 const getCompiler = async (): Promise<Compiler> => {
   if (compiler) return compiler;
   const { NodeCompiler } = await import("@myriaddreamin/typst-ts-node-compiler");
@@ -129,7 +122,6 @@ const getCompiler = async (): Promise<Compiler> => {
   return compiler;
 };
 
-// pdfData is everything the template prints, worked out here.
 export const pdfData = (f: Frozen, fp: string, link: string) => {
   const { doc, selections: sel, quote: q, acceptance: a } = f;
   const t = doc.proposal;

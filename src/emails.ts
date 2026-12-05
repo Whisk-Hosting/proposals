@@ -1,5 +1,3 @@
-// Every email the app sends, as plain functions from data to { subject, html, text }. Text in
-// the HTML is escaped; each email has a plain-text twin.
 import { escape } from "./markdown.js";
 import type { Proposal } from "./model.js";
 import { accentOf, onAccent } from "./views/layout.js";
@@ -32,8 +30,6 @@ const make = (s: Settings, to: string, subject: string, parts: Parameters<typeof
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 const hello = (name: string) => (firstName(name) ? `Hi ${firstName(name)},` : "Hi,");
 
-// ----- To the client -----
-
 export const proposalEmail = (s: Settings, p: Proposal, link: string, note: string, replyTo: string) =>
   make(s, p.client_email, `Proposal: ${p.title}`, {
     heading: p.title,
@@ -62,8 +58,6 @@ export const acceptedReceipt = (s: Settings, p: Proposal, to: string, name: stri
     paras: [hello(name), `You accepted "${p.title}". Download a PDF copy below. We'll be in touch shortly.`],
     button: { href: `${link}/pdf`, label: "Download the PDF" },
   });
-
-// ----- To the business -----
 
 export type Alert = { kind: "viewed" | "question" | "accepted" | "declined"; who: string; detail: string };
 

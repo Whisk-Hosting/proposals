@@ -1,8 +1,3 @@
-// What happens after something changes: emails to people and webhook calls to other systems.
-// Each is written down first (emails, deliveries) and then handed to the platform queue, so a
-// slow send or a receiver that is down never holds up a page, and failures retry. Where no
-// queue runs (a preview, a plain local run) the work runs once in the background. In the demo
-// nothing leaves the app: it is recorded and marked "demo".
 import { randomUUID } from "node:crypto";
 import { isDemo } from "./demo.js";
 import type { Mail } from "./emails.js";
@@ -22,12 +17,8 @@ const dispatch = async (name: string, data: Record<string, unknown>, dedupe: str
   }
 };
 
-// ----- Email -----
-
-// The business's own address when set; otherwise Whisk sends from the app's address.
 const fromHeader = (s: store.Settings) => (s.email_from ? `"${s.business_name.replace(/["\\\r\n]/g, "")}" <${s.email_from}>` : undefined);
 
-// email records a message and sends it in the background. It never fails the caller.
 export const email = async (kind: string, m: Mail) => {
   try {
     if (!m.to) return;
@@ -41,8 +32,6 @@ export const email = async (kind: string, m: Mail) => {
   }
 };
 
-// sendEmailNow sends one recorded message. It throws on failure so the queue retries; the
-// function's failure handler marks the last failure.
 export const sendEmailNow = async (id: number, last = true) => {
   const e = await store.emailById(id);
   if (!e || e.status !== "pending") return;
@@ -56,9 +45,6 @@ export const sendEmailNow = async (id: number, last = true) => {
   }
 };
 
-// ----- Webhooks -----
-
-// emit records a delivery to the business's webhook, if it has one, and queues it.
 export const emit = async (event: WebhookEvent | "ping", data: Record<string, unknown>) => {
   try {
     const s = await store.settings();
@@ -72,8 +58,6 @@ export const emit = async (event: WebhookEvent | "ping", data: Record<string, un
   }
 };
 
-// deliverWebhookNow posts one delivery, signed with the business's webhook secret. Anything
-// but a 2xx answer throws, so the queue retries with backoff; redirects are not followed.
 export const deliverWebhookNow = async (id: number) => {
   const d = await store.deliveryById(id);
   if (!d || d.status !== "pending") return;

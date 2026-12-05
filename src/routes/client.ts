@@ -1,5 +1,3 @@
-// The client's side, at /p/<token>. No sign-in: the unguessable token is the key. Every write
-// here is a challenge route in whisk.yaml, so a bot has to do a proof of work first.
 import type { Context, Hono } from "hono";
 import { html } from "hono/html";
 import { acceptedReceipt } from "../emails.js";
@@ -28,7 +26,6 @@ const notReady = async (c: Context, status: 404 | 200, title: string) => {
   );
 };
 
-// The client's IP address as the edge saw it (X-Forwarded-For, first entry).
 const ipOf = (c: Context) => (c.req.header("x-forwarded-for") ?? c.req.header("x-real-ip") ?? "").split(",")[0].trim().slice(0, 64);
 
 export const clientRoutes = (app: Hono) => {
@@ -55,8 +52,6 @@ export const clientRoutes = (app: Hono) => {
     });
   });
 
-  // A real view: the page's script calls this after it has been visible for two seconds, so
-  // link previews in chat apps and mail scanners don't count.
   app.post("/p/:token/viewed", async (c) => {
     const p = await store.proposalByToken(c.req.param("token"));
     if (!p || !isOpenToClient(p, new Date())) return c.json({ ok: true });

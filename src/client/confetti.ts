@@ -1,4 +1,3 @@
-// A short burst of confetti when a proposal has just been accepted.
 export const confetti = () => {
   const canvas = document.getElementById("confetti") as HTMLCanvasElement | null;
   if (!canvas || matchMedia("(prefers-reduced-motion: reduce)").matches) return;

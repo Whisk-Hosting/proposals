@@ -1,7 +1,3 @@
-// /api/v1: everything the staff screens do, for scripts and agents. Each call carries a key an
-// owner or admin made under Settings > API keys. Money is whole cents; percentages are numbers
-// (8.5 is 8.5%). Errors are {"error": {code, message, fix}}. Decisions and checks live in
-// requests.ts, editing.ts and model.ts; this file loads rows, calls them and stores the result.
 import { Hono, type Context } from "hono";
 import * as edit from "./editing.js";
 import { answerEmail, followUpEmail, proposalEmail } from "./emails.js";
@@ -49,8 +45,6 @@ const endpoints = [
   "GET /api/v1/acceptances?limit=&offset=   (newest first: who signed, what they chose, the totals)",
 ];
 
-// The list of endpoints needs no key, so an agent can find its way before it has one. Every
-// route after the middleware below does.
 api.get("/", (c) =>
   c.json({
     endpoints,
@@ -79,7 +73,6 @@ const idOf = (v: string | undefined) => {
   return Number.isInteger(n) && n > 0 && n < 2147483647 ? n : 0;
 };
 
-// body reads a JSON object; anything else answers 400.
 const body = async (c: Context): Promise<rq.Body | Response> => {
   const text = await c.req.text();
   if (!text.trim()) return {};
@@ -89,8 +82,6 @@ const body = async (c: Context): Promise<rq.Body | Response> => {
 
 const pageFrom = (c: Context) => rq.pageOf(c.req.query("limit"), c.req.query("offset"));
 
-// ----- Proposals and templates -----
-
 type Kind = { path: "proposals" | "templates"; template: boolean; noun: string };
 const kinds: Record<Kind["path"], Kind> = {
   proposals: { path: "proposals", template: false, noun: "proposal" },
@@ -99,7 +90,6 @@ const kinds: Record<Kind["path"], Kind> = {
 
 const notFound = (c: Context, k: Kind) => fail(c, 404, `${k.noun.toUpperCase()}_NOT_FOUND`, `No ${k.noun} has that id.`, `GET /api/v1/${k.path} lists each ${k.noun}'s id.`);
 
-// load finds a proposal or a template by id, of the kind asked for.
 const load = async (id: number, k: Kind) => {
   const p = id ? await store.proposalById(id) : undefined;
   return p && p.is_template === k.template ? p : undefined;
@@ -115,7 +105,6 @@ const detail = async (p: Proposal) => {
   return {
     ...summary(p),
     sections: sections.map(rq.sectionJson),
-    // The totals with the starting choices; once accepted, with the client's.
     totals: rq.quoteJson(accepted ? accepted.frozen.quote : quote(sections, defaultSelections(sections), p)),
     questions: questions.map((q) => ({ id: q.id, asked_by: q.asked_by, asked_email: q.asked_email, body: q.body, answer: q.answer || null, answered_by: q.answered_by || null, asked_at: q.asked_at, answered_at: q.answered_at })),
     acceptance: accepted ? rq.acceptanceJson(p.id, accepted, `${clientLink(p.token)}/pdf`) : null,
@@ -165,8 +154,6 @@ for (const k of Object.values(kinds)) {
   api.delete(`/${k.path}/:id`, deleteOne(k));
 }
 
-// A new proposal starts like the screen's New proposal (a text section and a pricing section),
-// or as a copy of a template, then takes any fields sent.
 api.post("/proposals", async (c) => {
   const b = await body(c);
   if (b instanceof Response) return b;
@@ -195,7 +182,6 @@ api.post("/proposals", async (c) => {
   return c.json({ proposal: await detail((await store.proposalById(id))!) }, 201);
 });
 
-// Saving a proposal as a template, like the editor's Save as template.
 api.post("/templates", async (c) => {
   const b = await body(c);
   if (b instanceof Response) return b;
@@ -221,8 +207,6 @@ api.post("/proposals/:id/duplicate", async (c) => {
   await store.log(id, "created", actor(c), `Copied from ${p.title}`);
   return c.json({ proposal: await detail((await store.proposalById(id))!) }, 201);
 });
-
-// ----- Sending, withdrawing, following up, answering -----
 
 api.post("/proposals/:id/send", async (c) => {
   const p = await load(idOf(c.req.param("id")), kinds.proposals);
@@ -287,8 +271,6 @@ api.post("/proposals/:id/questions/:qid/answer", async (c) => {
   return c.json({ question: { id: q.id, body: q.body, answer: q.answer, answered_by: q.answered_by, answered_at: q.answered_at }, emailed: isEmail(to) });
 });
 
-// ----- Accepted results -----
-
 api.get("/proposals/:id/acceptance", async (c) => {
   const p = await load(idOf(c.req.param("id")), kinds.proposals);
   if (!p) return notFound(c, kinds.proposals);
@@ -307,8 +289,6 @@ api.get("/acceptances", async (c) => {
   const rows = await Promise.all(items.map(async (p) => ((a) => (a ? rq.acceptanceJson(p.id, a, `${clientLink(p.token)}/pdf`) : null))(await store.acceptance(p.id))));
   return c.json({ acceptances: rows.filter((r) => r !== null), total, next_offset });
 });
-
-// ----- Sections -----
 
 api.post("/proposals/:id/sections", async (c) => {
   const p = await store.proposalById(idOf(c.req.param("id")));
@@ -333,7 +313,6 @@ api.post("/proposals/:id/sections", async (c) => {
 
 const sectionNotFound = (c: Context) => fail(c, 404, "SECTION_NOT_FOUND", "No section has that id.", "GET /api/v1/proposals/:id lists its sections.");
 
-// sectionFor loads a section and its proposal, refusing one whose proposal was decided.
 const sectionFor = async (c: Context) => {
   const s = await store.sectionOf(idOf(c.req.param("id")));
   const p = s ? await store.proposalById(s.proposal_id) : undefined;
@@ -377,8 +356,6 @@ api.delete("/sections/:id", async (c) => {
   await store.refreshValue(found.p.id);
   return c.body(null, 204);
 });
-
-// ----- Price list -----
 
 const priceJson = (i: store.PriceItem) => ({ id: i.id, name: i.name, description: i.description, unit_price_cents: i.unit_price, unit: i.unit, recurring: i.recurring });
 const priceNotFound = (c: Context) => fail(c, 404, "PRICE_ITEM_NOT_FOUND", "No price list item has that id.", "GET /api/v1/price-items lists them.");

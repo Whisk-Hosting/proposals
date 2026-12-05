@@ -1,4 +1,3 @@
-// Small pieces several pages draw.
 import { html } from "hono/html";
 import { statusLabel, type Shown } from "../model.js";
 import { icon } from "./icons.js";
@@ -13,7 +12,6 @@ const badgeKind: Record<Shown, string> = { draft: "", sent: "", viewed: "info", 
 
 export const statusBadge = (s: Shown) => html`<span class="badge dot ${badgeKind[s]}">${statusLabel[s]}</span>`;
 
-// The cover art: the uploaded picture, or soft light drawn from the brand colour.
 export const artStyle = (imageUrl: string | null) => (imageUrl ? `background-image:url("${imageUrl.replace(/["\\\n]/g, "")}")` : "");
 
 export const kindIcon = (kind: string) => (kind === "pricing" ? icon.tag : kind === "image" ? icon.image : icon.text);

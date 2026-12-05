@@ -2,7 +2,6 @@
 /dist
 /.whisk/dev
 
-# whisk
 .whisk/dev/
 .env
 .env.*

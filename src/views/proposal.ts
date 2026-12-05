@@ -1,7 +1,3 @@
-// The proposal as the client sees it at /p/<token>: a cover, the sections, pricing they can
-// change, the totals, questions, and accepting. The page works out its totals with the same
-// pricing.ts the server uses (assets/proposal.js); the server draws the first state, so the page
-// reads right before any script runs.
 import { html, raw } from "hono/html";
 import { markdown } from "../markdown.js";
 import { prettyDay, prettyTime, type Frozen, type ProposalDoc } from "../model.js";
@@ -83,8 +79,6 @@ const section = (s: Section, n: number, sel: Selections, terms: Terms, locked: b
 
 const row = (label: string, value: string, key: string, cls = "") => html`<div class="row2 ${cls}"><span>${label}</span><span data-t="${key}">${value}</span></div>`;
 
-// The totals card. Rows the proposal doesn't need (no discount, no monthly items) stay in the
-// page but hidden, so the script can show them as the client changes things.
 export const summary = (q: Quote, t: Terms) => {
   const m = (c: number) => money(c, t.currency);
   const hasMonth = q.month.subtotal > 0;

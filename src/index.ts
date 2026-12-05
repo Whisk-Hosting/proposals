@@ -21,7 +21,6 @@ if (process.env.SENTRY_DSN) {
 
 const app = new Hono();
 
-// Every request: one JSON log line with the request id.
 app.use("*", async (c, next) => {
   const started = Date.now();
   await next();
@@ -37,8 +36,6 @@ app.get("/health", async (c) => {
     return c.json({ ok: false, error: String(err) }, 503);
   }
 });
-
-// ----- Styles, scripts and fonts, all served by the app itself -----
 
 const dist = (p: string) => new URL(p, import.meta.url);
 const scripts = { proposal: await readFile(dist("./public/proposal.js")), staff: await readFile(dist("./public/staff.js")) };
@@ -56,7 +53,6 @@ const fonts = new Map(
   ),
 );
 
-// Asset addresses carry ?v=<build>, so they can be kept for a year.
 const longCache = (c: Context) => c.header("Cache-Control", "public, max-age=31536000, immutable");
 app.get("/assets/app.css", (c) => (longCache(c), c.body(css, 200, { "content-type": "text/css; charset=utf-8" })));
 app.get("/assets/:name{(proposal|staff)\\.js}", (c) => {
@@ -70,11 +66,9 @@ app.get("/assets/fonts/:file", (c) => {
   return c.body(new Uint8Array(font), 200, { "content-type": "font/woff2" });
 });
 
-// Function runs arrive here from the platform with the service identity (queue.endpoint).
 const inngestHandler = inngestServe({ client: inngest, functions });
 app.on(["GET", "POST", "PUT"], "/.whisk/inngest", (c) => inngestHandler(c));
 
-// On a laptop without Whisk, uploads land here (see devApi in whisk.ts).
 if (devStub()) {
   const dir = "/tmp/proposals-dev-storage";
   await mkdir(dir, { recursive: true });
@@ -94,12 +88,8 @@ if (devStub()) {
 demoRoutes(app);
 clientRoutes(app);
 
-// The JSON API checks its own keys (src/api.ts), so it sits ahead of the team's sign-in.
 app.route("/api/v1", api);
 
-// Everything else is for the business's team. In the app itself Whisk asks people to sign in
-// before they get here; in the live demo, where every page is public, a visitor gets the card
-// with the Look around button.
 const open = ["/p/", "/assets/", "/health", "/demo/", "/.whisk/", "/.dev/", "/api/"];
 app.use("*", async (c, next) => {
   if (open.some((p) => c.req.path.startsWith(p)) || isStaff(who(c))) return next();
@@ -131,7 +121,6 @@ app.onError(async (err, c) => {
 
 const server = nodeServe({ fetch: app.fetch, port: Number(env("PORT", "8080")), hostname: "0.0.0.0" }, (info) => log.info({ port: info.port }, "listening"));
 
-// SIGTERM: stop accepting, finish in-flight requests, close the pool, exit within the grace period.
 const shutdown = () => {
   log.info("shutting down");
   server.close(async () => {

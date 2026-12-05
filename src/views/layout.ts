@@ -11,7 +11,6 @@ export type Tab = "proposals" | "templates" | "prices" | "settings";
 
 export const accentOf = (s: Pick<Settings, "accent">) => (isColour(s.accent) ? s.accent : "#1d6b57");
 
-// Text on the accent colour: white on dark colours, near-black on light ones.
 export const onAccent = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#14120f" : "#ffffff";
@@ -26,8 +25,6 @@ const head = (title: string, accent: string) => html`<meta charset="utf-8">
 <link rel="icon" href="data:image/svg+xml,${raw(encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="4" fill="${accent}"/></svg>`))}">
 <meta name="robots" content="noindex">`;
 
-// Changes whenever the build does (build.mjs sets it), so browsers fetch new styles and
-// scripts after a deploy.
 declare const __BUILD__: string;
 export const ASSET_VERSION = typeof __BUILD__ === "string" ? __BUILD__ : "dev";
 
@@ -40,7 +37,6 @@ const demoBar = (id: Identity) =>
     ? html`<div class="demo-bar"><div class="wrap"><span>Demo · resets every night</span><form class="inline" method="post" action="/demo/leave"><button class="link" type="submit">Leave</button></form></div></div>`
     : "";
 
-// The staff pages: proposals, templates, price list, settings.
 export const layout = ({ s, id, title, tab, body, unanswered }: { s: Settings; id: Identity; title: string; tab?: Tab; body: Html; unanswered: number }) => {
   const accent = accentOf(s);
   return html`<!doctype html>
@@ -70,7 +66,6 @@ ${demoBar(id)}
 </html>`;
 };
 
-// The proposal page the client sees: no staff navigation, the business's colour throughout.
 export const docLayout = ({ title, accent, body, data }: { title: string; accent: string; body: Html; data: unknown }) => html`<!doctype html>
 <html lang="en-US">
 <head>${head(title, accent)}

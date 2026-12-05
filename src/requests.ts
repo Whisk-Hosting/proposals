@@ -1,18 +1,11 @@
-// The API's decisions: finding the key in a request, pages of lists, checking JSON bodies, and the
-// JSON each resource comes back as. No database and no requests. A checked body is turned into the
-// same form fields the editor sends, so editing.ts reads both the same way.
 import type { Fields, NewKind } from "./editing.js";
 import { bpText, centsText, isCurrency, isDay, isEmail, shownStatus, taxModes, type Frozen, type Proposal, type Shown } from "./model.js";
 import type { Item, Line, Quote, Section, Totals } from "./pricing.js";
-
-// ----- Keys -----
 
 export const KEY_PREFIX = "prp_";
 
 type Header = (name: string) => string | undefined;
 
-// keyFrom finds the key in Authorization: Bearer <key>, Basic auth with the key as the user
-// name, X-Api-Key, or ?token=, in that order.
 export const keyFrom = (header: Header, token: string | undefined): string => {
   const auth = (header("authorization") ?? "").trim();
   const bearer = /^bearer\s+(.+)$/i.exec(auth)?.[1];
@@ -25,10 +18,7 @@ export const keyFrom = (header: Header, token: string | undefined): string => {
   return (header("x-api-key") ?? token ?? "").trim();
 };
 
-// looksLikeKey is checked before any lookup, so junk never reaches the database.
 export const looksLikeKey = (k: string) => new RegExp(`^${KEY_PREFIX}[A-Za-z0-9_-]{32}$`).test(k);
-
-// ----- Results -----
 
 export type Problem = { code: string; message: string; fix: string };
 export type Checked<T> = { ok: true; value: T } | { ok: false; problem: Problem };
@@ -36,11 +26,8 @@ export type Checked<T> = { ok: true; value: T } | { ok: false; problem: Problem 
 const ok = <T>(value: T): Checked<T> => ({ ok: true, value });
 const no = (code: string, message: string, fix: string): Checked<never> => ({ ok: false, problem: { code, message, fix } });
 
-// ----- Pages -----
-
 export type Page = { limit: number; offset: number };
 
-// pageOf reads ?limit= (1 to 100, 25 when left out) and ?offset= (0 or more).
 export const pageOf = (limit: string | undefined, offset: string | undefined): Checked<Page> => {
   const l = limit === undefined || limit === "" ? 25 : Number(limit);
   const o = offset === undefined || offset === "" ? 0 : Number(offset);
@@ -49,7 +36,6 @@ export const pageOf = (limit: string | undefined, offset: string | undefined): C
   return ok({ limit: l, offset: o });
 };
 
-// paginate cuts one page from a list; next_offset is null on the last page.
 export const paginate = <T>(all: readonly T[], p: Page) => ({
   items: all.slice(p.offset, p.offset + p.limit),
   total: all.length,
@@ -61,8 +47,6 @@ export const shownStatuses: readonly Shown[] = ["draft", "sent", "viewed", "acce
 export const statusFilter = (v: string | undefined): Checked<Shown | undefined> =>
   !v ? ok(undefined) : (shownStatuses as readonly string[]).includes(v) ? ok(v as Shown) : no("STATUS_INVALID", `status must be one of ${shownStatuses.join(", ")}.`, "Send ?status=viewed, or leave it out.");
 
-// ----- Bodies -----
-
 export type Body = Readonly<Record<string, unknown>>;
 
 export const asBody = (v: unknown): Body | undefined => (v && typeof v === "object" && !Array.isArray(v) ? (v as Body) : undefined);
@@ -72,18 +56,13 @@ const isPct = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >
 const isCents = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 100_000_000_000;
 const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 100_000;
 
-// firstProblem runs checks in order and answers the first that fails.
 const firstProblem = (checks: readonly [boolean, string][], code: string, fix: string): Checked<true> => {
   const failed = checks.find(([good]) => !good);
   return failed ? no(code, failed[1], fix) : ok(true);
 };
 
-// ----- Proposals -----
-
 const proposalFix = 'Send {"title": "Website refresh", "client": {"name": "Ana Silva", "email": "ana@example.com"}, "expires_on": "2026-12-01"}.';
 
-// proposalBody checks a proposal's fields, all optional, and turns them into the editor's form
-// fields: client is {name, company, email}; tax_rate, discount and deposit are percentages.
 export const proposalBody = (b: Body): Checked<Fields> => {
   const client = b.client === undefined ? {} : asBody(b.client);
   const checked = firstProblem(
@@ -120,8 +99,6 @@ export const proposalBody = (b: Body): Checked<Fields> => {
   ];
   return ok(Object.fromEntries(pairs.filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])));
 };
-
-// ----- Sections and items -----
 
 export const sectionKinds: readonly NewKind[] = ["text", "pricing", "packages", "image"];
 
@@ -162,8 +139,6 @@ const itemProblem = (raw: unknown, n: number): string => {
   return checks.find(([good]) => !good)?.[1] ?? "";
 };
 
-// itemsFields turns a checked item list into the editor's parallel row fields. In a pick-one
-// section every item is a package and the recommended one starts chosen.
 const itemsFields = (items: readonly ItemBody[], pickOne: boolean): Fields => {
   const col = (f: (i: ItemBody) => string) => items.map(f);
   return {
@@ -183,8 +158,6 @@ const itemsFields = (items: readonly ItemBody[], pickOne: boolean): Fields => {
 
 export type SectionChange = { fields: Fields; items: Fields | null };
 
-// sectionBody checks a section's heading, body and (for a pricing section) its whole item list,
-// which replaces the items it has. Items left out keep the section's items as they are.
 export const sectionBody = (b: Body, s: Pick<Section, "kind" | "pick_one">): Checked<SectionChange> => {
   const fix = 'Send {"heading": "Investment", "body": "…"}' + (s.kind === "pricing" ? ` and items. ${itemFix}` : ".");
   const head = firstProblem(
@@ -208,10 +181,6 @@ export const sectionBody = (b: Body, s: Pick<Section, "kind" | "pick_one">): Che
 export const newSectionKind = (b: Body): Checked<NewKind> =>
   sectionKinds.includes(b.kind as NewKind) ? ok(b.kind as NewKind) : no("SECTION_INVALID", `kind must be one of ${sectionKinds.join(", ")}.`, 'Send {"kind": "text", "heading": "The project", "body": "…"}.');
 
-// ----- Price list -----
-
-// priceItemBody checks a price list item, over the one it changes when there is one, and turns it
-// into the price list form's fields.
 export const priceItemBody = (b: Body, was?: { name: string; description: string; unit_price: number; unit: string; recurring: string }): Checked<Fields> => {
   const merged = {
     name: b.name ?? was?.name,
@@ -235,12 +204,8 @@ export const priceItemBody = (b: Body, was?: { name: string; description: string
   return ok({ name: String(merged.name), description: String(merged.description), price: centsText(merged.unit_price_cents as number), unit: String(merged.unit), recurring: String(merged.recurring) });
 };
 
-// ----- Sending, following up, answering -----
-
 export type Send = { how: "email" | "link"; client_name?: string; client_email?: string; note: string };
 
-// sendBody checks how a proposal goes out: by email (the default) to client.email or the address
-// already on it, or as a link the business sends itself.
 export const sendBody = (b: Body, p: Pick<Proposal, "client_email">): Checked<Send> => {
   const how = b.how ?? "email";
   const client = b.client === undefined ? {} : asBody(b.client);
@@ -267,8 +232,6 @@ export const textBody = (b: Body, key: string, max: number, required: boolean, c
   return isStr(v, max) && (!required || (v as string).trim() !== "") ? ok((v as string).trim()) : no(code, `${key} must be text of ${required ? "1" : "0"} to ${max} characters.`, `Send {"${key}": "…"}.`);
 };
 
-// ----- What comes back -----
-
 const totalsJson = (t: Totals) => ({ subtotal_cents: t.subtotal, discount_cents: t.discount, tax_cents: t.tax, total_cents: t.total });
 
 export const lineJson = (l: Line) => ({
@@ -286,8 +249,6 @@ export const quoteJson = (q: Quote) => ({ lines: q.lines.map(lineJson), once: to
 
 const iso = (d: Date | string | null) => (d === null ? null : new Date(d).toISOString());
 
-// proposalJson is one proposal (or template) as lists show it. status is what the screens show:
-// draft, sent, viewed, expired, accepted or declined.
 export const proposalJson = (p: Proposal, now: Date, shareUrl: string) => ({
   id: p.id,
   title: p.title,
@@ -335,8 +296,6 @@ export const sectionJson = (s: Section) => ({
   ...(s.kind === "pricing" ? { items: s.items.map(itemJson) } : {}),
 });
 
-// acceptanceJson is what the client agreed to: who signed, what they chose and the totals, from
-// the frozen copy, with its fingerprint.
 export const acceptanceJson = (proposalId: number, a: { frozen: Frozen; fingerprint: string; created_at: Date }, pdfUrl: string) => ({
   proposal_id: proposalId,
   title: a.frozen.doc.proposal.title,

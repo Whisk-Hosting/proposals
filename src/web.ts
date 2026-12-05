@@ -1,5 +1,3 @@
-// Small helpers every page route shares: who is asking, rendering inside the layout, reading
-// form fields and ids, and short messages after a redirect.
 import type { Context } from "hono";
 import { guestFor } from "./demo.js";
 import * as store from "./store.js";
@@ -27,7 +25,6 @@ export const posInt = (v: unknown) => {
   return Number.isInteger(n) && n > 0 && n < 2147483647 ? n : 0;
 };
 
-// Messages shown after a redirect, by key, so no text travels in the address.
 const flashes: Record<string, string> = {
   saved: "Saved.",
   sent: "Sent.",
@@ -43,14 +40,11 @@ const flashes: Record<string, string> = {
 };
 export const flash = (c: Context) => flashes[c.req.query("ok") ?? ""];
 
-// Form fields as plain strings; a field sent twice keeps its last value.
 export const form = async (c: Context): Promise<Record<string, string>> => {
   const body = await c.req.parseBody({ all: true });
   return Object.fromEntries(Object.entries(body).map(([k, v]) => [k, String(Array.isArray(v) ? v[v.length - 1] : v)]));
 };
 
-// A picture stored with Whisk, at a width: Whisk resizes it and serves it from the app's own
-// address. On a laptop without Whisk, the original from the local stand-in.
 export const img = (uploadId: string, w: number) =>
   process.env.WHISK_DEV === "1" && !process.env.WHISK_QUEUE_URL ? `/.dev/storage/${encodeURIComponent(uploadId)}` : `/.whisk/img/${encodeURIComponent(uploadId)}?w=${w}`;
 

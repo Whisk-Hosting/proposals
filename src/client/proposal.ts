@@ -1,6 +1,3 @@
-// The proposal page's script: live totals as the client changes options, the sticky bar,
-// questions, accepting with a typed or drawn signature, declining, and counting a real view.
-// Totals come from pricing.ts, the same code the server stores them with.
 import { confetti } from "./confetti.js";
 import { post, problem } from "./post.js";
 import { headline, lineMeta, money, normalise, quote, type Section, type Selections, type Terms } from "../pricing.js";
@@ -13,8 +10,6 @@ const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = doc
 const m = (c: number) => money(c, data.terms.currency);
 
 let sel: Selections = normalise(data.sections, data.selections);
-
-// ----- Live totals -----
 
 const setText = (key: string, value: string) => $$(`[data-t="${key}"]`).forEach((el) => (el.textContent = value));
 
@@ -77,8 +72,6 @@ if (data.state === "open" || data.state === "preview") {
   draw();
 }
 
-// ----- The sticky bar: shown once the cover has scrolled away, hidden at the accept card -----
-
 const dock = $("#dock");
 if (dock) {
   let pastCover = false;
@@ -88,8 +81,6 @@ if (dock) {
   const end = $(".accept-card");
   if (end) new IntersectionObserver(([e]) => ((atEnd = e.isIntersecting), show())).observe(end);
 }
-
-// ----- A real view: the page was open and visible for two seconds (link previews don't count) -----
 
 if (data.state === "open") {
   let sent = false;
@@ -101,8 +92,6 @@ if (data.state === "open") {
   setTimeout(count, 2000);
   document.addEventListener("visibilitychange", () => setTimeout(count, 2000));
 }
-
-// ----- Questions -----
 
 $$<HTMLFormElement>("[data-ask]").forEach((f) =>
   f.addEventListener("submit", async (e) => {
@@ -116,8 +105,6 @@ $$<HTMLFormElement>("[data-ask]").forEach((f) =>
     btn.disabled = false;
   }),
 );
-
-// ----- Accepting -----
 
 const acceptDialog = $<HTMLDialogElement>("#accept");
 const declineDialog = $<HTMLDialogElement>("#decline");

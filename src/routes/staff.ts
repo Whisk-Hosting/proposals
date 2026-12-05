@@ -1,5 +1,3 @@
-// The business's side: writing proposals, sending them, answering questions, the price list and
-// settings. index.ts lets only the team in; settings also need an owner or admin.
 import type { Context, Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import * as edit from "../editing.js";
@@ -15,7 +13,6 @@ import * as views from "../views/staff.js";
 import { actor, baseUrl, clientLink, flash, idParam, img, notFound, posInt, render, who } from "../web.js";
 import { canAdmin, log, whiskApi } from "../whisk.js";
 
-// fields reads a form with every value of a repeated field, leaving out files.
 const fields = async (c: Context): Promise<edit.Fields> => {
   const body = await c.req.parseBody({ all: true });
   return Object.fromEntries(
@@ -23,8 +20,6 @@ const fields = async (c: Context): Promise<edit.Fields> => {
   );
 };
 
-// Autosaving forms send x-autosave and want only a yes or no back; a plain submit comes back
-// to the page.
 const isAutosave = (c: Context) => c.req.header("x-autosave") === "1";
 const saved = (c: Context, to: string) => (isAutosave(c) ? c.body(null, 204) : c.redirect(to, 303));
 
@@ -36,8 +31,6 @@ const ownerFields = (c: Context) => ((o) => ({ owner_email: o.email, owner_name:
 
 const today = () => dayIn(new Date());
 
-// Each route that changes one proposal loads it first, and refuses changes to one that is
-// accepted or declined: what was agreed stays as agreed.
 const editable = async (c: Context, id: number): Promise<Proposal | Response> => {
   const p = await store.proposalById(id);
   if (!p) return isAutosave(c) ? c.json({ error: { code: "NOT_FOUND", message: "That proposal no longer exists." } }, 404) : notFound(c, "proposal");
@@ -47,11 +40,6 @@ const editable = async (c: Context, id: number): Promise<Proposal | Response> =>
 
 const back = (p: Pick<Proposal, "id">, ok?: string, anchor = "") => `/proposals/${p.id}${ok ? `?ok=${ok}` : ""}${anchor}`;
 
-// ----- Uploads -----
-
-// An upload is two calls to the same address: the first asks Whisk for a one-off upload address
-// (the browser then sends the picture straight to storage), the second saves the upload's id.
-// Pictures in proposals are public, because clients open them without signing in.
 type UploadBody = { filename?: unknown; content_type?: unknown; size?: unknown; upload_id?: unknown };
 
 const upload = async (c: Context, save: (uploadId: string) => Promise<unknown>) => {
@@ -82,7 +70,6 @@ const upload = async (c: Context, save: (uploadId: string) => Promise<unknown>) 
 };
 
 export const staffRoutes = (app: Hono) => {
-  // ----- Home -----
 
   app.get("/", async (c) => {
     const now = new Date();
@@ -92,8 +79,6 @@ export const staffRoutes = (app: Hono) => {
     const [s, feed] = await Promise.all([store.settings(), store.recentActivity(8)]);
     return render(c, "Proposals", views.home({ list, all, filter: show.key, feed, currency: s.currency, now, flash: flash(c) }), { tab: "proposals" });
   });
-
-  // ----- New proposals -----
 
   const starter = async (id: number) => {
     await store.addSection(id, { kind: "text", heading: "The project", body: "", pick_one: false });
@@ -118,8 +103,6 @@ export const staffRoutes = (app: Hono) => {
     await store.log(id, "created", actor(who(c)), `From the template ${t.title}`);
     return c.redirect(`/proposals/${id}`, 303);
   });
-
-  // ----- The editor -----
 
   app.get("/proposals/:id", async (c) => {
     const p = await store.proposalById(idParam(c));
@@ -163,7 +146,6 @@ export const staffRoutes = (app: Hono) => {
     return c.redirect(back(p, undefined, `#s${sid}`), 303);
   });
 
-  // A section's routes find its proposal through the section.
   const sectionAndProposal = async (c: Context) => {
     const s = await store.sectionOf(idParam(c));
     if (!s) return isAutosave(c) ? c.json({ error: { code: "NOT_FOUND", message: "That section no longer exists." } }, 404) : notFound(c, "section");
@@ -216,8 +198,6 @@ export const staffRoutes = (app: Hono) => {
     c.header("Cache-Control", "no-store");
     return c.html(proposalPage({ ...v, questions: [], token: p.token, img, justAccepted: false }));
   });
-
-  // ----- Sending and following up -----
 
   app.get("/proposals/:id/send", async (c) => {
     const p = await editable(c, idParam(c));
@@ -282,8 +262,6 @@ export const staffRoutes = (app: Hono) => {
     return c.redirect(back(p, "answered", "#questions"), 303);
   });
 
-  // ----- Copies, templates and deleting -----
-
   app.post("/proposals/:id/duplicate", async (c) => {
     const p = await store.proposalById(idParam(c));
     if (!p) return notFound(c, "proposal");
@@ -310,8 +288,6 @@ export const staffRoutes = (app: Hono) => {
 
   app.get("/templates", async (c) => render(c, "Templates", views.templatesPage(await store.proposals(true), flash(c)), { tab: "templates" }));
 
-  // ----- Price list -----
-
   app.get("/prices", async (c) => {
     const [items, s] = await Promise.all([store.priceList(), store.settings()]);
     const editing = items.find((i) => i.id === posInt(c.req.query("edit")));
@@ -329,8 +305,6 @@ export const staffRoutes = (app: Hono) => {
     await store.deletePriceItem(idParam(c));
     return c.redirect("/prices?ok=deleted", 303);
   });
-
-  // ----- Settings: owners and admins -----
 
   const adminOnly = async (c: Context, next: () => Promise<void>) => {
     if (!canAdmin(who(c))) return render(c, "Not allowed", message("Settings are for owners and admins", ""), { status: 403 });
@@ -363,7 +337,6 @@ export const staffRoutes = (app: Hono) => {
     return c.redirect("/settings?ok=saved", 303);
   });
 
-  // API keys: the key is shown on this response only; only its hash is kept.
   app.post("/settings/keys", async (c) => {
     const label = text(edit.one(await fields(c), "label"), 80);
     if (!label) return settingsView(c, "Give the key a name, like the system that will use it.");
@@ -392,7 +365,6 @@ export const staffRoutes = (app: Hono) => {
     return c.redirect("/settings?ok=test", 303);
   });
 
-  // Every proposal as a spreadsheet: what was proposed, to whom, and what happened.
   app.get("/export.csv", async (c) => {
     const now = new Date();
     const ps = await store.proposals(false);
